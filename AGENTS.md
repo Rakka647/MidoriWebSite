@@ -12,7 +12,7 @@ MIDORI 是一个 VRChat 成品模型展示站。项目由**两个独立仓库**�
 ```
 后台写 JSON / 图片  →  MIDORI/src/content/*.json + MIDORI/public/{models,banner,gallery}/
         ↓ git push main
-├─ .github/workflows/deploy.yml → npm ci && npm run build → rsync dist/ 到香港服务器（**备用**，156.239.8.244）
+├─ .github/workflows/deploy.yml → npm ci && npm run build → 探测服务器 SSH，通则 rsync dist/ 到香港服务器（**第三备用**，156.239.8.244）
 ├─ .github/workflows/pages.yml  → npm ci && npm run build → 发布到 GitHub Pages（备用地址）
 └─ Cloudflare Workers Builds   → 仓库里没有 wrangler 配置，全在 Dashboard 里配。同样推 main 自动构建
                                   （**线上主站**：midori.zone = 该 Worker 的 Custom Domain，base 是 `/`）
@@ -265,6 +265,7 @@ trash/                删除的图片和模型目录，误删可捞
 4. **标签报「同时写在了…」/「已经是…里的标签了」** → 同一个标签只能属于一级，且不能占用 `可ERP` / `无ERP`。
 5. **图片比例** → 详情页图位固定 6:5（`ASPECT`），首页模型卡片封面是 1:1（`ASPECT_SQUARE`，ERP 预设图用它）。改比例要同时改 CSS 与后台裁剪器传的 `aspect`。
 6. **部署失败** → 看 Actions 的 `SSH_KEY / SSH_HOST / SSH_USER` secrets；rsync 目标写死 `/www/wwwroot/Midori.zone/`，带 `--delete`。Pages 那条看 `Deploy to GitHub Pages`（需要 Settings → Pages 的 Source 为 GitHub Actions）。
+   `deploy.yml` 第一步会跑 `Check origin server reachability`（`ssh-keyscan -T 10`）。**服务器不通时后面两步会被 skip，整个 job 是绿色的**，只在日志里留一条 `Origin server unreachable` warning——因为服务器只是备用，不该让 push 变红。看到这条 warning 说明 `SSH_HOST` 那台机器下线了，去服务商面板确认是否停机/到期。反过来，如果 job 真红了，问题在构建或密钥，不在网络。
 7. **Pages 域名 / HTTPS** → `midori.zone` 现在走 Cloudflare（NS 已委派），不再直连 Pages。只有回滚时才需要把 `A @ 185.199.108.153 / .109.153 / .110.153 / .111.153`、`CNAME www rakka647.github.io` 指回 Pages。DNS 没指向 Pages 之前，Pages 的证书签不出来，`Enforce HTTPS` 也打不开（API 报 `certificate does not exist yet`）。**不要给 `www` 保留旧服务器解析**，否则会拿到自签名证书。
 8. **暗色模式** → 只有 `dataset.theme` 与少量变量，按钮点了弹「还没有实现」。别把它当成已完成功能。
 9. **Pages 资源 404** → 检查 `pages.yml` 的 `SITE_BASE` 是不是 `./`。用绝对子路径前缀（`/MidoriWebSite/`）在自定义域名下会全站 404，因为 Pages 把产物放在域名根。新增图片相关渲染时一律走 `src/base.ts` 的 `asset()`。
@@ -272,4 +273,4 @@ trash/                删除的图片和模型目录，误删可捞
 11. **Cloudflare Workers 那条** → `https://midoriwebsite.rakkasatori647.workers.dev`，配置在 Dashboard 里，仓库里搜不到 wrangler 文件。要改构建命令 / 输出目录只能到 Cloudflare 控制台改。`midori.zone` / `www.midori.zone` 是它的 Custom Domain，DNS 里那两条代理 `AAAA 100::` 是 CF 自动生成的，**不要手动改**（直接建 A 记录会报 `81062 A DNS record managed by Workers already exists`）。
 12. **www 与根域** → `www.midori.zone` 由 CF 的 Redirect Rule（dynamic redirect, phase `http_request_dynamic_redirect`）301 到 `https://midori.zone` + 原路径。改规则去 Rules → Redirect Rules，别去 Worker 里写。
 13. **改了缓存策略** → 动 `public/_headers`，别去改 nginx 或 Pages 设置。前者要 SSH 进服务器（没配密钥），后者不支持 `_headers`。
-14. **香港服务器还要不要** → 要。它的 nginx 和证书是独立的一套，`deploy.yml` 每次推送仍然同步。想临时把域名切回去，把 `A @` 和 `A www` 改回 `156.239.8.244` 即可（证书对 `midori.zone` 有效，`www` 没有，所以 www 仍要先修 certbot）。
+14. **香港服务器还要不要** → 目前**已经连不上**（2026-12 实测 156.239.8.244 的 22/80/443 和 ICMP 全不通，最后一次成功部署是 2026-11-06）。它的 nginx 和证书是独立的一套，代码里 `deploy.yml` 仍然每推送都跑一次探测。想临时把域名切回去，把 `A @` 和 `A www` 改回 `156.239.8.244` 即可，但那之前得先把机器救活（证书对 `midori.zone` 有效，`www` 没有，所以 www 仍要先修 certbot）。
