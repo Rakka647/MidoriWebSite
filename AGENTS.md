@@ -14,7 +14,7 @@ MIDORI 是一个 VRChat 成品模型展示站。项目由**两个独立仓库**�
         ↓ git push main
 ├─ .github/workflows/deploy.yml → npm ci && npm run build → 探测服务器 SSH，通则 rsync dist/ 到香港服务器（**第三备用**，156.239.8.244）
 ├─ .github/workflows/pages.yml  → npm ci && npm run build → 发布到 GitHub Pages（备用地址）
-└─ Cloudflare Workers Builds   → 仓库里没有 wrangler 配置，全在 Dashboard 里配。同样推 main 自动构建
+└─ Cloudflare Workers Builds   → pnpm install → build → wrangler deploy，配置见根目录 `wrangler.jsonc`
                                   （**线上主站**：midori.zone = 该 Worker 的 Custom Domain，base 是 `/`）
 ```
 
@@ -270,7 +270,7 @@ trash/                删除的图片和模型目录，误删可捞
 8. **暗色模式** → 只有 `dataset.theme` 与少量变量，按钮点了弹「还没有实现」。别把它当成已完成功能。
 9. **Pages 资源 404** → 检查 `pages.yml` 的 `SITE_BASE` 是不是 `./`。用绝对子路径前缀（`/MidoriWebSite/`）在自定义域名下会全站 404，因为 Pages 把产物放在域名根。新增图片相关渲染时一律走 `src/base.ts` 的 `asset()`。
 10. **站点地址** → 主入口 `https://midori.zone/`（Cloudflare → Worker），默认地址 `https://rakka647.github.io/MidoriWebSite/` 和 `https://midoriwebsite.rakkasatori647.workers.dev/` 也还能用。`https://rakka647.github.io/` 本身 404，因为这个仓库不是 user site。
-11. **Cloudflare Workers 那条** → `https://midoriwebsite.rakkasatori647.workers.dev`，配置在 Dashboard 里，仓库里搜不到 wrangler 文件。要改构建命令 / 输出目录只能到 Cloudflare 控制台改。`midori.zone` / `www.midori.zone` 是它的 Custom Domain，DNS 里那两条代理 `AAAA 100::` 是 CF 自动生成的，**不要手动改**（直接建 A 记录会报 `81062 A DNS record managed by Workers already exists`）。
+11. **Cloudflare Workers 那条** → `https://midoriwebsite.rakkasatori647.workers.dev`。构建配置在根目录 `wrangler.jsonc`（`name: midoriwebsite`、`assets.directory: ./dist`、SPA fallback），**这个文件不能删**：删了以后 `wrangler deploy` 会以为这是个没配置过的新项目，去跑交互式 `wrangler setup`，在构建机里 `pnpm add` 时直接报 `ERROR packages field missing or empty`，整次部署失败、站点停在旧版本（2026-12 就这么挂过一次）。`midori.zone` / `www.midori.zone` 是它的 Custom Domain，DNS 里那两条代理 `AAAA 100::` 是 CF 自动生成的，**不要手动改**（直接建 A 记录会报 `81062 A DNS record managed by Workers already exists`）。
 12. **www 与根域** → `www.midori.zone` 由 CF 的 Redirect Rule（dynamic redirect, phase `http_request_dynamic_redirect`）301 到 `https://midori.zone` + 原路径。改规则去 Rules → Redirect Rules，别去 Worker 里写。
 13. **改了缓存策略** → 动 `public/_headers`，别去改 nginx 或 Pages 设置。前者要 SSH 进服务器（没配密钥），后者不支持 `_headers`。
 14. **香港服务器还要不要** → 目前**已经连不上**（2026-12 实测 156.239.8.244 的 22/80/443 和 ICMP 全不通，最后一次成功部署是 2026-11-06）。它的 nginx 和证书是独立的一套，代码里 `deploy.yml` 仍然每推送都跑一次探测。想临时把域名切回去，把 `A @` 和 `A www` 改回 `156.239.8.244` 即可，但那之前得先把机器救活（证书对 `midori.zone` 有效，`www` 没有，所以 www 仍要先修 certbot）。

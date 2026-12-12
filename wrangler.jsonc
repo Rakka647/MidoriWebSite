@@ -1,0 +1,14 @@
+{
+  // Cloudflare Worker that serves midori.zone (custom domain, configured in the dashboard).
+  // Committing this file makes "Workers Builds" deterministic: it no longer depends on
+  // build settings typed into the dashboard, and `npx wrangler deploy` works from CI.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "midoriwebsite",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    // vite build output (index.html + assets + images). `npm run build` must run first.
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
+  }
+}
